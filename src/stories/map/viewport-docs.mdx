@@ -93,8 +93,6 @@ if (!map.fitToLayer('locations-green')) {
 If the map has not finished initialising, the fit is deferred and `false` is returned.
 Wait for `map:ready` first if you need the result.
 
-A single point is fitted at zoom 16, capped by `maxZoom`.
-
 ---
 
 ## Animation
@@ -182,7 +180,7 @@ map.fitTo({
 ## Notes
 
 - If no data is available, the map will not move.
-- Single-point fits apply a default zoom level.
+- `maxZoom` defaults to 18 and applies to all fits, including single points.
 - Padding adds spacing around the fitted area.
 - Animation is enabled by default.
 - Use `animate: false` to disable transitions.
