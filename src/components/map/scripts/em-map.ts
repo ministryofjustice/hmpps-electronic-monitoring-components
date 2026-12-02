@@ -58,7 +58,6 @@ type FitToOptions = ViewportOptions & {
 }
 
 const DEFAULT_MAX_ZOOM = 18
-const SINGLE_POINT_ZOOM = 16
 
 type InitialViewport = {
   latitude?: number
@@ -317,12 +316,10 @@ export class EmMap extends HTMLElement {
     if (isEmpty(merged)) return false
 
     const maxZoom = options.maxZoom ?? DEFAULT_MAX_ZOOM
-    const isSinglePoint = merged[2] - merged[0] === 0 && merged[3] - merged[1] === 0
 
-    // A zero-size extent is fitted at the maximum zoom allowed
     view.fit(merged, {
       padding: this.normalizePadding(options.padding ?? 40),
-      maxZoom: isSinglePoint ? Math.min(maxZoom, SINGLE_POINT_ZOOM) : maxZoom,
+      maxZoom,
       duration: options.animate === false ? 0 : (options.durationMs ?? 500),
     })
 

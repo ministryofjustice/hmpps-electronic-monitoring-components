@@ -394,7 +394,7 @@ describe('EmMap', () => {
   ]
   const onePoint = [{ latitude: 1, longitude: 1, precision: 0 }]
 
-  it('fitTo fits a single-point extent with view.fit at zoom 16, honouring padding and maxZoom', async () => {
+  it('fitTo fits a single-point extent with view.fit at default max zoom 18, honouring padding and maxZoom', async () => {
     const emMap = await mountMap()
     const fitSpy = jest.spyOn(getMockView(), 'fit')
 
@@ -402,7 +402,7 @@ describe('EmMap', () => {
     emMap.fitTo({ targets: [{ type: 'points', points: onePoint }], maxZoom: 12 })
 
     expect(result).toBe(true)
-    expect(fitSpy.mock.calls[0][1]).toMatchObject({ padding: [10, 20, 30, 40], maxZoom: 16, duration: 500 })
+    expect(fitSpy.mock.calls[0][1]).toMatchObject({ padding: [10, 20, 30, 40], maxZoom: 18, duration: 500 })
     expect(fitSpy.mock.calls[1][1]).toMatchObject({ maxZoom: 12 })
   })
 
