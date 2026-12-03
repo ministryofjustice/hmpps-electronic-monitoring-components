@@ -5,6 +5,7 @@ import { getAccessToken } from './auth'
 import { fetchFromOrdnanceSurvey } from './fetch'
 import { rewriteStyleUrls, rewriteVectorSource } from './rewrite-os-urls'
 import { TileCache, type CacheClient } from './tile-cache'
+import type { OrdnanceSurveyLogger } from './errors'
 
 export interface MapboxStyle {
   version?: number
@@ -26,6 +27,10 @@ export interface OrdnanceSurveyAuthOptions {
   apiSecret: string
   redisClient?: CacheClient
   cacheExpiry?: number
+  // Timeout in milliseconds for every upstream OS request, including the token request (default 10000)
+  timeoutMs?: number
+  // Receives the middleware's log lines so they appear in the host app's logging (default console)
+  logger?: OrdnanceSurveyLogger
 }
 
 export type CachedToken = {
@@ -136,3 +141,4 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
 }
 
 export type { CacheClient } from './tile-cache'
+export type { OrdnanceSurveyLogger } from './errors'
