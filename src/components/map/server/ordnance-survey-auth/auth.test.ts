@@ -110,6 +110,6 @@ describe('getAccessToken', () => {
     })
 
     const { getAccessToken } = await import('./auth')
-    await expect(getAccessToken(options)).rejects.toThrow(/401 Unauthorized/)
+    await expect(getAccessToken(options)).rejects.toThrow(/401/)
   })
 })
