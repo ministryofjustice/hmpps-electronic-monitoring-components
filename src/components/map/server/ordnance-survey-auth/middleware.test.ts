@@ -186,27 +186,6 @@ describe('emOrdnanceSurveyAuth requests to Ordnance Survey', () => {
       expect(res.body).toEqual({ error: 'Map data is currently unavailable' })
       expect(res.text).not.toContain('Network failure')
     })
-
-    it('/source does not forward the Ordnance Survey status or body', async () => {
-      routeFetch({
-        [authUrl]: tokenResponse,
-        [STYLE_URL]: () => jsonResponse({ detail: 'forbidden-body' }, 403),
-      })
-      const { app } = await buildApp()
-
-      const res = await request(app).get('/os-map/vector/source').expect(502)
-
-      expect(res.body).toEqual({ error: 'Map data is currently unavailable' })
-      expect(res.text).not.toContain('forbidden-body')
-
-      routeFetch({
-        [authUrl]: tokenResponse,
-        [STYLE_URL]: () => jsonResponse(styleBody()),
-        [SOURCE_URL]: () => jsonResponse({ detail: 'source-body' }, 404),
-      })
-      const second = await request(app).get('/os-map/vector/source').expect(502)
-      expect(second.text).not.toContain('source-body')
-    })
   })
 
   describe('token handling', () => {

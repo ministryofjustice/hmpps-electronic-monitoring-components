@@ -15,7 +15,12 @@ function isTimeoutError(err: unknown): boolean {
 }
 
 // Log the failure and respond with JSON (504 for timeouts, 502 otherwise).
-export function sendUpstreamError(res: Response, logger: OrdnanceSurveyLogger, context: string, err: unknown): void {
+export function sendOrdnanceSurveyError(
+  res: Response,
+  logger: OrdnanceSurveyLogger,
+  context: string,
+  err: unknown,
+): void {
   const timedOut = isTimeoutError(err)
   const message = err instanceof Error ? err.message : 'Unknown error'
   logger.error(`[os-auth] ${context}: ${timedOut ? 'request timed out' : message}`)

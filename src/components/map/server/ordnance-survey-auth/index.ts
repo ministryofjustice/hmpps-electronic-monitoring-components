@@ -5,7 +5,7 @@ import { getAccessToken } from './auth'
 import { fetchFromOrdnanceSurvey } from './fetch'
 import { rewriteStyleUrls, rewriteVectorSource } from './rewrite-os-urls'
 import { TileCache, type CacheClient } from './tile-cache'
-import { DEFAULT_TIMEOUT_MS, sendUpstreamError, type OrdnanceSurveyLogger } from './errors'
+import { DEFAULT_TIMEOUT_MS, sendOrdnanceSurveyError, type OrdnanceSurveyLogger } from './errors'
 
 export interface MapboxStyle {
   version?: number
@@ -77,7 +77,7 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
       const style = rewriteStyleUrls(await response.json(), BASE_PATH)
       res.json(style)
     } catch (err) {
-      sendUpstreamError(res, logger, 'Failed to fetch or rewrite OS style', err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch or rewrite OS style', err)
     }
   })
 
@@ -119,7 +119,7 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
 
       res.json(json)
     } catch (err) {
-      sendUpstreamError(res, logger, 'Failed to fetch vector source', err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch vector source', err)
     }
   })
 
@@ -132,7 +132,7 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
       const url = `${vectorRoot}/tile/${z}/${x}/${y}.pbf?srs=${srs}`
       await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile', timeoutMs, logger })
     } catch (err) {
-      sendUpstreamError(res, logger, 'Failed to fetch tile', err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch tile', err)
     }
   })
 
@@ -144,7 +144,7 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
       const url = `${vectorRoot}/resources/${assetPath.join('/')}`
       await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile', timeoutMs, logger })
     } catch (err) {
-      sendUpstreamError(res, logger, 'Failed to fetch asset', err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch asset', err)
     }
   })
 

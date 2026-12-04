@@ -86,14 +86,25 @@ app.use(
     // Optional: Redis cache + expiry override
     // redisClient, // connected redis client
     // cacheExpiry: 3600, // seconds; default is 7 days in production, 0 in dev
+    // timeoutMs: 10000, // timeout for every upstream OS request (default 10000)
+    // logger, // { info, error } functions; defaults to console
   }),
 )
 ```
 
 Notes:
 - Default cache: 7 days in production, none in development.
-- Add a Redis client for server-side caching.
+- Add a Redis client for server-side caching. Cache read/write errors are ignored and never fail a request.
 - Middleware sets ETag and Cache-Control headers for browser caching.
+- `timeoutMs` applies to every upstream request, including the OAuth token request.
+- `logger` receives all middleware log lines (upstream status and a short message only; credentials are never logged).
+
+If a request to Ordnance Survey fails, the middleware replies to the browser itself with a short JSON message.
+
+| Situation | Status | Body |
+| --- | --- | --- |
+| Upstream timeout | `504` | `{ "error": "Map data request timed out" }` |
+| Non-2xx response, network error or token failure | `502` | `{ "error": "Map data is currently unavailable" }` |
 
 ---
 

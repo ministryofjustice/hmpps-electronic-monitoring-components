@@ -11,7 +11,7 @@ export function isTokenExpired(token: { issued_at: number; expires_in: number })
 }
 
 // Fetch a new OAuth2 access token from Ordnance Survey
-async function fetchNewToken(apiKey: string, apiSecret: string, timeoutMs: number): Promise<CachedToken> {
+async function fetchNewToken(apiKey: string, apiSecret: string, timeoutMs: number) {
   const authHeader = `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`
 
   const res = await fetch(config.tiles.urls.authUrl, {
@@ -25,13 +25,10 @@ async function fetchNewToken(apiKey: string, apiSecret: string, timeoutMs: numbe
   })
 
   if (!res.ok) {
-    throw new Error(`Token request failed (${res.status})`)
+    throw new Error(`Token request failed (${res.status} ${res.statusText})`)
   }
 
   const token = await res.json()
-  if (typeof token?.access_token !== 'string') {
-    throw new Error('Token response did not contain an access token')
-  }
   token.issued_at = Date.now()
   return token
 }
