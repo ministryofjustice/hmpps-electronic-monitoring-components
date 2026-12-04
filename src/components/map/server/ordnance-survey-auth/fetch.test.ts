@@ -27,6 +27,7 @@ describe('fetchFromOrdnanceSurvey', () => {
       send: jest.fn(),
       end: jest.fn(),
       status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
     }
 
     cache = {
@@ -97,12 +98,13 @@ describe('fetchFromOrdnanceSurvey', () => {
 
     expect(mockFetch).toHaveBeenCalledWith(URL, {
       headers: { Authorization: `Bearer ${TOKEN}` },
+      signal: expect.any(AbortSignal),
     })
     expect(res.send).toHaveBeenCalledWith(buf)
     expect(cache.set).toHaveBeenCalled()
   })
 
-  it('calls next(err) when fetch fails', async () => {
+  it('responds 502 JSON when fetch fails', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 401,
@@ -111,7 +113,8 @@ describe('fetchFromOrdnanceSurvey', () => {
 
     await fetchFromOrdnanceSurvey(req as Request, res as Response, next, URL, TOKEN)
 
-    expect(next).toHaveBeenCalledWith(expect.any(Error))
+    expect(res.status).toHaveBeenCalledWith(502)
+    expect(next).not.toHaveBeenCalled()
   })
 
   it('sets correct fallback content-type when header missing', async () => {

@@ -1,5 +1,6 @@
 import config from '../../scripts/core/config'
 import type { CachedToken, OrdnanceSurveyAuthOptions } from './index'
+import { DEFAULT_TIMEOUT_MS } from './errors'
 
 let cachedToken: CachedToken | null = null
 
@@ -10,7 +11,7 @@ export function isTokenExpired(token: { issued_at: number; expires_in: number })
 }
 
 // Fetch a new OAuth2 access token from Ordnance Survey
-async function fetchNewToken(apiKey: string, apiSecret: string) {
+async function fetchNewToken(apiKey: string, apiSecret: string, timeoutMs: number) {
   const authHeader = `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString('base64')}`
 
   const res = await fetch(config.tiles.urls.authUrl, {
@@ -20,6 +21,7 @@ async function fetchNewToken(apiKey: string, apiSecret: string) {
       Authorization: authHeader,
     },
     body: new URLSearchParams({ grant_type: 'client_credentials' }),
+    signal: AbortSignal.timeout(timeoutMs),
   })
 
   if (!res.ok) {
@@ -33,9 +35,9 @@ async function fetchNewToken(apiKey: string, apiSecret: string) {
 
 // Get a valid OS access token, refreshing if expired
 export async function getAccessToken(options: OrdnanceSurveyAuthOptions): Promise<string> {
-  const { apiKey, apiSecret } = options
+  const { apiKey, apiSecret, timeoutMs = DEFAULT_TIMEOUT_MS } = options
   if (!cachedToken || isTokenExpired(cachedToken)) {
-    cachedToken = await fetchNewToken(apiKey, apiSecret)
+    cachedToken = await fetchNewToken(apiKey, apiSecret, timeoutMs)
   }
   return cachedToken!.access_token
 }

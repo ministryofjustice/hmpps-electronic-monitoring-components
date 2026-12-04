@@ -5,6 +5,7 @@ import { getAccessToken } from './auth'
 import { fetchFromOrdnanceSurvey } from './fetch'
 import { rewriteStyleUrls, rewriteVectorSource } from './rewrite-os-urls'
 import { TileCache, type CacheClient } from './tile-cache'
+import { DEFAULT_TIMEOUT_MS, sendOrdnanceSurveyError, type OrdnanceSurveyLogger } from './errors'
 
 export interface MapboxStyle {
   version?: number
@@ -26,6 +27,10 @@ export interface OrdnanceSurveyAuthOptions {
   apiSecret: string
   redisClient?: CacheClient
   cacheExpiry?: number
+  // Timeout in milliseconds for every upstream OS request, including the token request (default 10000)
+  timeoutMs?: number
+  // Receives the middleware's log lines so they appear in the host app's logging (default console)
+  logger?: OrdnanceSurveyLogger
 }
 
 export type CachedToken = {
@@ -47,6 +52,8 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
   const vectorBaseUrl = config.tiles.urls.vectorSourceUrl.replace(/\/vts$/, '')
   const vectorRoot = `${vectorBaseUrl}/vts`
   const router = express.Router()
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const logger = options.logger ?? console
 
   // Determine cache expiry (use app override or map config default)
   const defaultExpiry = isProduction ? (config.tiles.cacheExpirySeconds ?? 604800) : 0
@@ -54,12 +61,13 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
   const cache = cacheExpiry > 0 ? new TileCache({ redisClient: options.redisClient, cacheExpiry }) : undefined
 
   // Style JSON endpoint
-  router.get(`${BASE_PATH}/style`, async (_req, res, next) => {
+  router.get(`${BASE_PATH}/style`, async (_req, res) => {
     try {
       const styleUrl = `${vectorRoot}/resources/styles?srs=${config.tiles.srs}`
       const token = await getAccessToken(options)
       const response = await fetch(styleUrl, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(timeoutMs),
       })
 
       if (!response.ok) {
@@ -69,23 +77,23 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
       const style = rewriteStyleUrls(await response.json(), BASE_PATH)
       res.json(style)
     } catch (err) {
-      console.error('[os-auth] Failed to fetch or rewrite OS style:', err)
-      next(err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch or rewrite OS style', err)
     }
   })
 
   // Vector source endpoint
-  router.get(`${BASE_PATH}/source`, async (_req, res, next) => {
+  router.get(`${BASE_PATH}/source`, async (_req, res) => {
     try {
       const token = await getAccessToken(options)
 
       // Fetch the style first to discover the correct source URL
       const styleUrl = `${vectorRoot}/resources/styles?srs=${config.tiles.srs}`
-      const styleResponse = await fetch(styleUrl, { headers: { Authorization: `Bearer ${token}` } })
+      const styleResponse = await fetch(styleUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      })
       if (!styleResponse.ok) {
-        const text = await styleResponse.text()
-        console.error(`[os-auth] Error fetching Ordnance Survey style JSON (${styleResponse.status}): ${text}`)
-        return res.status(styleResponse.status).send(text)
+        throw new Error(`Error fetching Ordnance Survey style JSON (${styleResponse.status})`)
       }
 
       const style = (await styleResponse.json()) as MapboxStyle
@@ -95,44 +103,53 @@ export function emOrdnanceSurveyAuth(options: OrdnanceSurveyAuthOptions): Router
       }
 
       const sourceUrl = firstSource.url
-      console.log('[os-auth] Fetching vector source from:', sourceUrl)
+      logger.info(`[os-auth] Fetching vector source from: ${sourceUrl}`)
 
       // Fetch that source directly
-      const ordnanceSurveyResponse = await fetch(sourceUrl, { headers: { Authorization: `Bearer ${token}` } })
+      const ordnanceSurveyResponse = await fetch(sourceUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      })
       if (!ordnanceSurveyResponse.ok) {
-        const text = await ordnanceSurveyResponse.text()
-        console.error(`[os-auth] Vector source fetch failed (${ordnanceSurveyResponse.status}): ${text}`)
-        return res.status(ordnanceSurveyResponse.status).send(text)
+        throw new Error(`Vector source fetch failed (${ordnanceSurveyResponse.status})`)
       }
 
       // Rewrite tile URLs
       const json = rewriteVectorSource(await ordnanceSurveyResponse.json(), BASE_PATH)
 
-      return res.json(json)
+      res.json(json)
     } catch (err) {
-      console.error('[os-auth] Failed to fetch vector source:', err)
-      return next(err)
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch vector source', err)
     }
   })
 
   // Tile endpoint
   router.get(`${BASE_PATH}/tiles/:z/:x/:y.pbf`, async (req, res, next) => {
-    const { z, x, y } = req.params
-    const srs = req.query.srs || config.tiles.srs
-    const token = await getAccessToken(options)
-    const url = `${vectorRoot}/tile/${z}/${x}/${y}.pbf?srs=${srs}`
-    await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile' })
+    try {
+      const { z, x, y } = req.params
+      const srs = req.query.srs || config.tiles.srs
+      const token = await getAccessToken(options)
+      const url = `${vectorRoot}/tile/${z}/${x}/${y}.pbf?srs=${srs}`
+      await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile', timeoutMs, logger })
+    } catch (err) {
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch tile', err)
+    }
   })
 
   // Assets endpoint (fonts and resources)
   router.get(`${BASE_PATH}/assets/*assetPath`, async (req: Request<AssetParams>, res, next) => {
-    const { assetPath } = req.params
-    const token = await getAccessToken(options)
-    const url = `${vectorRoot}/resources/${assetPath.join('/')}`
-    await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile' })
+    try {
+      const { assetPath } = req.params
+      const token = await getAccessToken(options)
+      const url = `${vectorRoot}/resources/${assetPath.join('/')}`
+      await fetchFromOrdnanceSurvey(req, res, next, url, token, { cache, cacheKeyPrefix: 'tile', timeoutMs, logger })
+    } catch (err) {
+      sendOrdnanceSurveyError(res, logger, 'Failed to fetch asset', err)
+    }
   })
 
   return router
 }
 
 export type { CacheClient } from './tile-cache'
+export type { OrdnanceSurveyLogger } from './errors'

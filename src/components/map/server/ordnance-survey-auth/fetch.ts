@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { TileCache, generateEtag } from './tile-cache'
+import { DEFAULT_TIMEOUT_MS, sendOrdnanceSurveyError, type OrdnanceSurveyLogger } from './errors'
 
 function getMimeTypeFromUrl(url: string): string | undefined {
   if (url.endsWith('.pbf')) return 'application/x-protobuf'
@@ -17,11 +18,12 @@ export async function fetchFromOrdnanceSurvey(
   next: NextFunction,
   ordnanceSurveyApiUrl: string,
   accessToken: string,
-  options?: { cache?: TileCache; cacheKeyPrefix?: string },
+  options?: { cache?: TileCache; cacheKeyPrefix?: string; timeoutMs?: number; logger?: OrdnanceSurveyLogger },
 ) {
   try {
     const cache = options?.cache
     const prefix = options?.cacheKeyPrefix
+    const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
     // Try cache first (if provided)
     if (cache && prefix) {
@@ -44,12 +46,11 @@ export async function fetchFromOrdnanceSurvey(
 
     const ordnanceSurveyResponse = await fetch(ordnanceSurveyApiUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(timeoutMs),
     })
 
     if (!ordnanceSurveyResponse.ok) {
-      throw new Error(
-        `[os-auth] Ordnance Survey request failed: ${ordnanceSurveyResponse.status} ${ordnanceSurveyResponse.statusText}`,
-      )
+      throw new Error(`Ordnance Survey request failed (${ordnanceSurveyResponse.status})`)
     }
 
     // Preserve correct content type (JSON, PBF, etc.)
@@ -72,7 +73,6 @@ export async function fetchFromOrdnanceSurvey(
 
     res.send(buffer)
   } catch (err) {
-    console.error('[os-auth] Error fetching Ordnance Survey request:', err)
-    next(err)
+    sendOrdnanceSurveyError(res, options?.logger ?? console, 'Error fetching Ordnance Survey request', err)
   }
 }
