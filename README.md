@@ -146,3 +146,57 @@ You can view it on [npmjs.com](https://www.npmjs.com/package/@ministryofjustice/
 | **Docs Publish**    | Merge to `main`                  | Updates documentation on GitHub Pages                  |
 | **Version & Tag**   | Merge to `main` with new version | Creates Git tag (vX.Y.Z)                               |
 | **Package Publish** | Tag (auto or manual)             | Publishes new npm package version                      |
+
+
+## Ordnance Survey API Keys
+
+### Managing OS API keys on the OS Data Hub
+
+API keys are required for use of the Ordnance Survey API: This includes running the services locally that call OS endpoints.
+
+These are stored in your team's "Team Space", which can be seen from here when you get access: https://osdatahub.os.uk/data/team-spaces/
+
+To access this, you'll need to sign up to the OS Data Hub:
+1. Browse to the OS Data Hub and click Sign up (or Sign up for free).
+1. On the page that appears, click Sign up now from under the Public Sector Plan (on the right).
+1. On the page that appears, input your @justice.gov.uk e-mail address and click Get verification code.
+1. Follow the prompts and steps that follow to complete your account’s creation.
+
+Please do include your job title in your profile information, but you don’t need to type in your telephone number.
+If prompted to choose your organisation, please select Ministry of Justice from the provided list.
+
+Then you will to request access to your team's team space. Ask whoever is an 'Owner' on your team or contact one of the admins:
+- niamh.moggan@justice.gov.uk
+- dara.jenner@justice.gov.uk
+- timothy.culwick@justice.gov.uk
+
+### Configuring the OS API keys
+
+The OS map key and secret were added manually via kubernetes on the command line.
+
+```bash
+read -s "KEY?OS key: "; echo
+```
+
+then
+
+```bash
+read -s "SECRET?OS secret: "; echo
+```
+
+then add them to the environment, such as for preprod (if this is what it’s called)
+
+```bash
+kubectl create secret generic <descriptive_name_here> \
+-n <your_namepsace_here> \
+--from-literal=OS_MAPS_API_KEY="$KEY" \
+--from-literal=OS_MAPS_API_SECRET="$SECRET"
+```
+
+and clear them out
+
+```bash
+unset KEY SECRET
+```
+
+See https://developer-portal.service.justice.gov.uk/docs/cloud-platform/deploying-an-app/add-secrets-to-deployment
