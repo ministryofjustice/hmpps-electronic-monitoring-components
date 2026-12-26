@@ -132,7 +132,7 @@
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",
     "prettier-plugin-jinja-template": "^2.2.0",
-    "sass-embedded": "^1.108.2",
+    "sass-embedded": "^2.2.0",
     "storybook": "^10.6.9",
     "supertest": "^7.3.2",
     "typescript": "6.0.3",
